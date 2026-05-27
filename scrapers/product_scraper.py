@@ -7,19 +7,28 @@ import json
 import requests
 from playwright.async_api import async_playwright
 from bs4 import BeautifulSoup
-from config import supabase
+from config import supabase, CURRENCY
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse
 
 
 def extract_price(text: str) -> float | None:
-    """Clean and extract a float price from any string"""
+    """Clean and extract a float price from any string, supporting multiple currencies"""
     if not text:
         return None
-    cleaned = text.replace("Rs.", "").replace("Rs", "").replace("PKR", "").replace(",", "").strip()
+    cleaned = text.replace(",", "")
+    # Remove common currency prefixes/symbols to avoid stray characters (especially periods)
+    for prefix in ["Rs.", "Rs", "PKR", "USD", "EUR", "GBP", "$", "£", "€"]:
+        cleaned = cleaned.replace(prefix, "")
+    
     try:
-        price = float(''.join(c for c in cleaned if c.isdigit() or c == '.'))
-        return price if price > 0 else None
+        import re
+        # Find the first sequence of digits potentially followed by a decimal point and more digits
+        match = re.search(r'\d+(?:\.\d+)?', cleaned)
+        if match:
+            price = float(match.group())
+            return price if price > 0 else None
+        return None
     except:
         return None
 
@@ -144,7 +153,7 @@ async def scrape_shopify_store(brand: dict) -> list:
                 "brand_id": brand["id"],
                 "product_name": p.get("title"),
                 "price": price,
-                "currency": "PKR",
+                "currency": CURRENCY,
                 "url": f"{base_url}/products/{p.get('handle')}",
                 "in_stock": in_stock,
                 "scraped_at": datetime.now(timezone.utc).isoformat()
@@ -220,7 +229,7 @@ async def scrape_brand_products(brand: dict) -> list:
                         "brand_id": brand["id"],
                         "product_name": data["name"],
                         "price": data["price"],
-                        "currency": "PKR",
+                        "currency": CURRENCY,
                         "url": data["url"],
                         "in_stock": data["in_stock"],
                         "scraped_at": datetime.now(timezone.utc).isoformat()

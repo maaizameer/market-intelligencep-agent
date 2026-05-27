@@ -6,11 +6,16 @@ from datetime import datetime, timezone
 from utils.change_detector import run_change_detection
 from utils.ai_analyst import generate_market_insights
 
+try:
+    from config import CURRENCY
+except ImportError:
+    CURRENCY = "USD"
+
 
 def format_price(price) -> str:
     if price is None:
         return "N/A"
-    return f"Rs. {price:,.0f}"
+    return f"{CURRENCY} {price:,.2f}"
 
 
 def build_summary_row(changes: dict) -> str:
@@ -134,6 +139,9 @@ def build_html_report(all_changes: list) -> str:
     now = datetime.now(timezone.utc)
     date_str = now.strftime("%B %d, %Y")
 
+    brand_names = [c["brand"] for c in all_changes if c.get("brand")]
+    brand_names_str = " · ".join(brand_names) if brand_names else "Configured Brands"
+
     total_new = sum(c["summary"]["new_count"] for c in all_changes)
     total_drops = sum(c["summary"]["price_drop_count"] for c in all_changes)
     total_increases = sum(c["summary"]["price_increase_count"] for c in all_changes)
@@ -178,7 +186,7 @@ def build_html_report(all_changes: list) -> str:
           <td style="background:#1a1a1a; border-radius:12px 12px 0 0; padding:32px 40px;">
             <p style="margin:0 0 4px; color:#9ca3af; font-size:13px; letter-spacing:1px; text-transform:uppercase;">Weekly Report</p>
             <h1 style="margin:0 0 4px; color:#ffffff; font-size:26px; font-weight:700;">Market Intelligence</h1>
-            <p style="margin:0; color:#6b7280; font-size:14px;">{date_str} &nbsp;·&nbsp; Khaadi · Sapphire · Alkaram</p>
+            <p style="margin:0; color:#6b7280; font-size:14px;">{date_str} &nbsp;·&nbsp; {brand_names_str}</p>
           </td>
         </tr>
 {ai_section}
@@ -246,7 +254,7 @@ def build_html_report(all_changes: list) -> str:
           <td style="padding:24px 40px; text-align:center;">
             <p style="margin:0; color:#9ca3af; font-size:12px;">
               This report was automatically generated on {date_str}.<br/>
-              Tracking: Khaadi · Sapphire · Alkaram
+              Tracking: {brand_names_str}
             </p>
           </td>
         </tr>

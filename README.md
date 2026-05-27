@@ -6,7 +6,7 @@
 [![Database](https://img.shields.io/badge/database-Supabase-emerald.svg)](https://supabase.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-This agent acts as a autonomous market analyst for e-commerce stores. Every week, it scrapes target brands (like Khaadi, Sapphire, Alkaram Studio), stores historical product snapshots, detects visual and database-level changes, formats a beautiful responsive HTML digest, and emails it directly to the user.
+This agent acts as an autonomous market analyst for e-commerce stores. Every week, it scrapes your custom target brands, stores historical product snapshots, detects visual and database-level changes, formats a beautiful responsive HTML digest, and emails it directly to the user.
 
 ---
 
@@ -45,6 +45,25 @@ graph TD
 
 ---
 
+## ⚙️ Customization: Tracking Any Brand in the World
+
+The agent is designed to be completely brand-agnostic and work seamlessly with any e-commerce storefront. It uses a **two-tier universal scraper** to dynamically extract product details without needing custom selectors written for every website:
+
+1. **Shopify JSON API Tier**: The agent automatically detects if the target website runs on Shopify. If it does, it queries Shopify's public `/collections/new-in/products.json` endpoint to fetch name, price, variants, availability, and URL directly. This is extremely fast and robust against layout changes.
+2. **Universal HTML Parser Tier**: If the website is a custom or non-Shopify platform, the agent falls back to a headless Playwright browser. It waits for prices to load and scans the DOM using a heuristic list of common product card selectors (`.product-card`, `.product-item`, `.card-wrapper`, etc.) and microdata/schema tags (`application/ld+json`, `itemprop="price"`, `itemprop="name"`).
+
+### How to add your target brands:
+1. Open your **Supabase Dashboard**.
+2. Go to the **Table Editor** and select the `brands` table.
+3. Add a new row:
+   - `name`: The brand name (e.g., `Nike`, `Zara`, or `Zara Home`).
+   - `website_url`: The URL to their new arrivals or collections landing page.
+4. Run `python main.py` or trigger the GitHub Action.
+
+*The universal parser will automatically parse the products, save snapshots, and dynamically include the new brand in your weekly email breakdown!*
+
+---
+
 ## 🛠️ Technology Stack
 
 * **Core Language**: Python (3.11+)
@@ -72,14 +91,53 @@ pip install -r requirements.txt
 playwright install chromium --with-deps
 ```
 
-### 2. Configuration
-Create a `.env` file in the root directory and add your keys (never commit this file to GitHub!):
+### 2. Database Schema Setup
+To set up your database tables instantly in Supabase:
+1. Go to your **Supabase Dashboard** > **SQL Editor** > **New Query**.
+2. Copy, paste, and run the following SQL script to create the necessary tables and populate them with the default brands:
+
+```sql
+-- 1. Create Brands Table
+CREATE TABLE brands (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    website_url TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 2. Create Product Snapshots Table
+CREATE TABLE product_snapshots (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    brand_id UUID REFERENCES brands(id) ON DELETE CASCADE NOT NULL,
+    product_name TEXT NOT NULL,
+    price NUMERIC,
+    currency TEXT DEFAULT 'USD' NOT NULL, -- Set this to match your configured currency
+    url TEXT,
+    in_stock BOOLEAN DEFAULT true NOT NULL,
+    scraped_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 3. Populate Target Brands (Example)
+INSERT INTO brands (name, website_url) VALUES 
+('Shopify Store Example', 'https://your-shopify-brand.com/collections/new-in'),
+('Custom Store Example', 'https://your-custom-brand.com/new-arrivals')
+ON CONFLICT (website_url) DO NOTHING;
+```
+
+### 3. Configuration
+Copy the `.env.example` file to create your own configuration file:
+```bash
+cp .env.example .env
+```
+Open `.env` and fill in your keys:
 ```env
 SUPABASE_URL=your-supabase-url
 SUPABASE_KEY=your-supabase-service-key
+GROQ_API_KEY=your-groq-api-key             # Optional: Leave empty to bypass AI analyst corner
 GMAIL_SENDER=your-sender-email@gmail.com
 GMAIL_APP_PASSWORD=your-gmail-16-char-app-password
 RECIPIENT_EMAIL=your-recipient@gmail.com
+CURRENCY=USD                               # Optional: Currency prefix in reports (e.g. USD, EUR, GBP)
 ```
 
 ### 3. Run Locally
@@ -107,6 +165,8 @@ Since this project has a built-in schedule, you can let GitHub run it for you co
    * `GMAIL_SENDER`
    * `GMAIL_APP_PASSWORD`
    * `RECIPIENT_EMAIL`
+   * `GROQ_API_KEY` (Optional)
+   * `CURRENCY` (Optional)
 4. The workflow in `.github/workflows/weekly_market_intelligence.yml` will now run automatically **every Monday at 9:00 AM UTC**!
 5. To test it immediately, navigate to the **Actions** tab on GitHub, select the **Weekly Market Intelligence Agent** workflow, and click **Run workflow**.
 

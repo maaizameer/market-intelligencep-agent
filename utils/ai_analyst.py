@@ -48,7 +48,7 @@ def generate_market_insights(all_changes: list) -> str:
 
         system_prompt = (
             "You are an elite e-commerce market analyst and retail strategist. "
-            "Your task is to analyze the provided week-over-week brand performance changes for top clothing brands "
+            "Your task is to analyze the provided week-over-week brand performance changes for e-commerce brands "
             "and generate a highly analytical, professional executive briefing. "
             "Rules:\n"
             "1. Output exactly 2-3 concise, high-value sentences.\n"

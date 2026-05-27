@@ -62,7 +62,7 @@ def send_report():
     plain_text = (
         f"Market Intelligence Report — {date_str}\n\n"
         "Please view this email in an HTML-compatible email client.\n\n"
-        "Tracking: Khaadi · Sapphire · Alkaram"
+        "This report contains updates for all of your configured e-commerce brands."
     )
 
     msg.attach(MIMEText(plain_text, "plain"))
