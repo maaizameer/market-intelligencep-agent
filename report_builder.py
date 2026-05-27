@@ -4,6 +4,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from datetime import datetime, timezone
 from utils.change_detector import run_change_detection
+from utils.ai_analyst import generate_market_insights
 
 
 def format_price(price) -> str:
@@ -142,6 +143,22 @@ def build_html_report(all_changes: list) -> str:
     summary_rows = "".join(build_summary_row(c) for c in all_changes)
     brand_sections = "".join(build_brand_section(c) for c in all_changes)
 
+    # Generate AI insights dynamically via Groq
+    ai_insights = generate_market_insights(all_changes)
+    ai_section = ""
+    if ai_insights:
+        ai_section = f"""
+        <!-- AI Analyst Corner -->
+        <tr>
+          <td style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:24px 40px;">
+            <div style="background:#eff6ff; border-left:4px solid #2563eb; border-radius:4px; padding:16px;">
+              <p style="margin:0 0 6px; color:#1e40af; font-size:13px; font-weight:700; letter-spacing:1px; text-transform:uppercase;">🤖 AI Market Analyst Briefing</p>
+              <p style="margin:0; color:#1e293b; font-size:14px; font-style:italic; line-height:1.6;">"{ai_insights}"</p>
+            </div>
+          </td>
+        </tr>
+        """
+
     html = f"""
 <!DOCTYPE html>
 <html lang="en">
@@ -164,7 +181,7 @@ def build_html_report(all_changes: list) -> str:
             <p style="margin:0; color:#6b7280; font-size:14px;">{date_str} &nbsp;·&nbsp; Khaadi · Sapphire · Alkaram</p>
           </td>
         </tr>
-
+{ai_section}
         <!-- Summary Cards -->
         <tr>
           <td style="background:#ffffff; padding:32px 40px;">

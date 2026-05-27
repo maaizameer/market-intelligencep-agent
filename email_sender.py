@@ -35,8 +35,22 @@ def send_report():
     print("Building report...")
     html = build_report()
 
+    # Save a preview file locally so the user can open it in a browser
+    try:
+        with open("report_preview.html", "w", encoding="utf-8") as f:
+            f.write(html)
+        print("Compiled report saved to local preview file: 'report_preview.html'")
+    except Exception as e:
+        print(f"[WARNING] Failed to save local preview file: {e}")
+
     date_str = datetime.now(timezone.utc).strftime("%B %d, %Y")
-    subject = f"Market Intelligence Report — {date_str}"
+    subject = f"Market Intelligence Report - {date_str}"
+
+    # ── Check if using default placeholders ──
+    if GMAIL_ADDRESS == "your-email@gmail.com" or GMAIL_APP_PASSWORD == "your-gmail-app-password":
+        print("\n[INFO] GMAIL SMTP credentials are configured as default placeholders.")
+        print("[INFO] Bypassing mail dispatch. Open 'report_preview.html' in your browser to view your AI report locally!")
+        return
 
     # ── Compose the email ──
     msg = MIMEMultipart("alternative")
