@@ -1,0 +1,81 @@
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+import smtplib
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from datetime import datetime, timezone
+from report_builder import build_report
+
+
+# ── Config — loaded dynamically with placeholders ──
+try:
+    from config import GMAIL_SENDER, GMAIL_APP_PASSWORD as CONFIG_APP_PASSWORD, RECIPIENT_EMAIL
+except ImportError:
+    GMAIL_SENDER = None
+    CONFIG_APP_PASSWORD = None
+    RECIPIENT_EMAIL = None
+
+GMAIL_ADDRESS = GMAIL_SENDER or "your-email@gmail.com"       # Gmail you're sending FROM
+GMAIL_APP_PASSWORD = CONFIG_APP_PASSWORD or "your-gmail-app-password"   # 16-char App Password
+
+if RECIPIENT_EMAIL:
+    RECIPIENTS = [email.strip() for email in RECIPIENT_EMAIL.split(",") if email.strip()]
+else:
+    RECIPIENTS = [
+        "your-email@gmail.com",                  # Default recipient fallback
+    ]
+
+
+def send_report():
+    print("=== Email Sender Starting ===")
+
+    # ── Build the report ──
+    print("Building report...")
+    html = build_report()
+
+    date_str = datetime.now(timezone.utc).strftime("%B %d, %Y")
+    subject = f"Market Intelligence Report — {date_str}"
+
+    # ── Compose the email ──
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = GMAIL_ADDRESS
+    msg["To"] = ", ".join(RECIPIENTS)
+
+    # Plain text fallback
+    plain_text = (
+        f"Market Intelligence Report — {date_str}\n\n"
+        "Please view this email in an HTML-compatible email client.\n\n"
+        "Tracking: Khaadi · Sapphire · Alkaram"
+    )
+
+    msg.attach(MIMEText(plain_text, "plain"))
+    msg.attach(MIMEText(html, "html"))
+
+    # ── Send via Gmail SMTP ──
+    print(f"Sending to: {', '.join(RECIPIENTS)}")
+    try:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+            server.login(GMAIL_ADDRESS, GMAIL_APP_PASSWORD)
+            server.sendmail(GMAIL_ADDRESS, RECIPIENTS, msg.as_string())
+
+        print(f"[SUCCESS] Report sent successfully to {len(RECIPIENTS)} recipient(s).")
+
+    except smtplib.SMTPAuthenticationError:
+        print("[ERROR] Authentication failed. Make sure you're using a Gmail App Password, not your regular password.")
+        print("   Guide: https://myaccount.google.com/apppasswords")
+        raise
+
+    except smtplib.SMTPException as e:
+        print(f"[ERROR] SMTP error: {e}")
+        raise
+
+    except Exception as e:
+        print(f"[ERROR] Unexpected error: {e}")
+        raise
+
+
+if __name__ == "__main__":
+    send_report()
